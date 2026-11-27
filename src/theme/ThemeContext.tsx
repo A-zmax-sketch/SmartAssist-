@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from '@/storage/settingsStore';
 import { defaultColors, highContrastColors, type ColorTokens } from '@/theme/colors';
@@ -22,15 +22,21 @@ const AppThemeContext = createContext<AppTheme | null>(null);
 export function AppThemeProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [ready, setReady] = useState(false);
+  // The newest settings, so two quick changes in a row ("bigger text" twice) both count.
+  const latest = useRef<Settings>(DEFAULT_SETTINGS);
 
   useEffect(() => {
     loadSettings()
-      .then(setSettings)
+      .then((saved) => {
+        latest.current = saved;
+        setSettings(saved);
+      })
       .finally(() => setReady(true));
   }, []);
 
   const updateSettings = (changes: Partial<Settings>) => {
-    const next = { ...settings, ...changes };
+    const next = { ...latest.current, ...changes };
+    latest.current = next;
     setSettings(next);
     void saveSettings(next);
   };
